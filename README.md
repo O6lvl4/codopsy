@@ -1,5 +1,8 @@
 <p align="center">
-  <img src="assets/banner.png" alt="codopsy — static code analysis" width="760">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/codopsy-cover-dark.png">
+    <img src="assets/codopsy-cover.png" alt="codopsy — static code analysis" width="720">
+  </picture>
 </p>
 
 <p align="center">
