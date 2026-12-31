@@ -1,6 +1,6 @@
 [package]
 name = "codopsy"
-version = "2.4.0"
+version = "2.4.1"
 edition = "2021"
 description = "AST-level code quality analyzer for 37 languages"
 license = "MIT"
