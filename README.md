@@ -1,16 +1,19 @@
 <p align="center">
-  <img src="assets/banner.png" alt="codopsy — static code analysis" width="760">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/codopsy-cover-dark.png">
+    <img src="assets/codopsy-cover.png" alt="codopsy — static code analysis" width="720">
+  </picture>
 </p>
 
 <p align="center">
   <a href="https://github.com/O6lvl4/codopsy/releases/latest"><img alt="release" src="https://img.shields.io/github/v/release/O6lvl4/codopsy?style=flat-square&labelColor=1c1c1c&color=EB9D2C"></a>
   <a href="https://github.com/O6lvl4/codopsy/actions/workflows/ci.yml"><img alt="build" src="https://img.shields.io/github/actions/workflow/status/O6lvl4/codopsy/ci.yml?branch=main&style=flat-square&labelColor=1c1c1c"></a>
-  <img alt="languages" src="https://img.shields.io/badge/languages-35-EB9D2C?style=flat-square&labelColor=1c1c1c">
-  <img alt="lint rules" src="https://img.shields.io/badge/lint%20rules-182-EB9D2C?style=flat-square&labelColor=1c1c1c">
+  <img alt="languages" src="https://img.shields.io/badge/languages-37-EB9D2C?style=flat-square&labelColor=1c1c1c">
+  <img alt="lint rules" src="https://img.shields.io/badge/lint%20rules-199-EB9D2C?style=flat-square&labelColor=1c1c1c">
   <a href="LICENSE"><img alt="license" src="https://img.shields.io/github/license/O6lvl4/codopsy?style=flat-square&labelColor=1c1c1c&color=EB9D2C"></a>
 </p>
 
-AST-level code quality analyzer for 35 languages with 182 lint rules. Uses [tree-sitter](https://tree-sitter.github.io/) to parse source code into ASTs and analyzes complexity, lint issues, and structural quality — without executing code.
+AST-level code quality analyzer for 37 languages with 199 lint rules. Uses [tree-sitter](https://tree-sitter.github.io/) to parse source code into ASTs and analyzes complexity, lint issues, and structural quality — without executing code.
 
 No language servers, no compilers, no code execution: one static binary parses
 everything from TypeScript to Lean 4 and scores it on the same scale.
@@ -86,6 +89,7 @@ The full report is JSON — per file, per function, per issue (abbreviated here)
 | Go | `.go` | 14 rules | CC + Cognitive |
 | Java | `.java` | 12 rules | CC + Cognitive |
 | C/C++ | `.c` `.h` `.cpp` `.cc` `.cxx` `.hpp` `.hxx` | 9 rules | CC + Cognitive |
+| Objective-C | `.m` `.mm`, and `.h` by content | 15 rules | CC + Cognitive |
 | Lean 4 | `.lean` | 8 rules | CC + Cognitive |
 | Bash | `.sh` `.bash` `.zsh` | 7 rules | CC + Cognitive |
 | Kotlin | `.kt` `.kts` | 6 rules | CC + Cognitive |
@@ -102,6 +106,7 @@ The full report is JSON — per file, per function, per issue (abbreviated here)
 | Zig | `.zig` | 4 rules | CC + Cognitive |
 | Groovy | `.groovy` `.gvy` | 4 rules | CC + Cognitive |
 | Julia | `.jl` | 4 rules | CC + Cognitive |
+| Wyve | `.wyv` | 2 rules | CC + Cognitive |
 | Gleam | `.gleam` | 3 rules | CC + Cognitive |
 | Erlang | `.erl` `.hrl` | 3 rules | CC + Cognitive |
 | Elm | `.elm` | 3 rules | CC + Cognitive |
@@ -136,7 +141,7 @@ curl -sSfL https://github.com/O6lvl4/codopsy/releases/latest/download/codopsy-x8
 sudo mv codopsy /usr/local/bin/
 ```
 
-From source (Rust 1.80+; builds 35 tree-sitter grammars, so expect a few minutes):
+From source (Rust 1.80+; builds 36 tree-sitter grammars, so expect a few minutes):
 
 ```bash
 cargo install --git https://github.com/O6lvl4/codopsy.git
@@ -169,9 +174,28 @@ codopsy analyze ./src --no-degradation --fail-on-warning
 # Fail CI if any file could not be parsed (grammar too old, unsupported syntax)
 codopsy analyze ./src --fail-on-unanalyzed
 
+# Read an extension as another language (repeatable)
+codopsy analyze ./src --lang h=objc --lang inc=php
+
 # Initialize config
 codopsy init
 ```
+
+### Choosing the language of an extension
+
+`.h` is read as Objective-C when its content is (`@end`, `#import`, `NS_ENUM`, …)
+and as C otherwise. To decide for yourself, or to add an extension codopsy does
+not know, map it in `.codopsyrc.json`:
+
+```json
+{
+  "languages": { "h": "objective-c", "inc": "php" }
+}
+```
+
+A language goes by its name in the table above, one of its extensions, or a common
+alias such as `objc`. The mapping outranks detection, and `--lang` outranks the
+mapping. An unknown language is an error.
 
 ## Continuous integration
 
@@ -403,6 +427,29 @@ missing manifest is never guessed at.
 | `no-implicit-fallthrough` | warning | Require break in switch cases |
 | `no-empty-if` | warning | Detect empty if blocks |
 | `no-void-main` | warning | Use `int main()` not `void main()` |
+
+### Objective-C Rules (15)
+
+The C rules except `no-magic-number`, plus:
+
+| Rule | Default | Description |
+|------|---------|-------------|
+| `no-nslog` | warning | Disallow `NSLog` |
+| `no-empty-catch` | warning | Disallow empty `@catch` blocks |
+| `no-string-literal-compare` | error | Disallow `==` with an `@"..."` literal |
+| `no-yes-compare` | warning | Disallow comparing with `YES` |
+| `weak-delegate` | warning | Require delegates and data sources not to be `strong` |
+| `prefer-copy-property` | info | Prefer `copy` to `strong` for `NSString` and block properties |
+| `missing-super-call` | warning | Require `super` in overrides such as `viewDidLoad` |
+
+Apple's annotation macros (`NS_ASSUME_NONNULL_BEGIN`, `NS_SWIFT_NAME(...)`,
+`NS_ENUM(...)`) are neutralised before parsing, without moving any line or column.
+Objective-C++ is read with the same grammar, so files heavy in C++ may end up unanalyzed.
+
+### Wyve Rules (2)
+
+`no-implicit-fallthrough` and `no-empty-if`. Contracts such as `@bounds(...)` are
+skipped when parsing.
 
 ### Lean 4 Rules (8)
 

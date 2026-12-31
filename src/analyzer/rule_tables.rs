@@ -24,6 +24,7 @@ use super::rules::julia_rules;
 use super::rules::kotlin_rules;
 use super::rules::lean_rules;
 use super::rules::lua_rules;
+use super::rules::objc_rules;
 use super::rules::php_rules;
 use super::rules::python_flow_rules::*;
 use super::rules::python_rules::*;
@@ -136,6 +137,30 @@ pub const C_CPP_RULES: &[(&str, Severity, SimpleCheckFn)] = &[
     ("no-implicit-fallthrough", Severity::Warning, check_no_implicit_fallthrough_c),
     ("no-empty-if", Severity::Warning, check_no_empty_if_c),
     ("no-void-main", Severity::Warning, check_no_void_main),
+];
+/// Objective-C is a superset of C, so the C rules apply too. `no-magic-number`
+/// is left out: UI code is full of literal sizes and durations.
+pub const OBJC_RULES: &[(&str, Severity, SimpleCheckFn)] = &[
+    ("no-printf", Severity::Info, check_no_printf),
+    ("no-unsafe-fn", Severity::Error, check_no_unsafe_fn),
+    ("no-malloc", Severity::Info, check_no_malloc),
+    ("no-goto", Severity::Warning, check_no_goto),
+    ("no-sizeof-ptr", Severity::Warning, check_no_sizeof_ptr),
+    ("no-implicit-fallthrough", Severity::Warning, check_no_implicit_fallthrough_c),
+    ("no-empty-if", Severity::Warning, check_no_empty_if_c),
+    ("no-void-main", Severity::Warning, check_no_void_main),
+    ("no-nslog", Severity::Warning, objc_rules::check_no_nslog),
+    ("no-empty-catch", Severity::Warning, objc_rules::check_no_empty_catch),
+    ("no-string-literal-compare", Severity::Error, objc_rules::check_no_string_literal_compare),
+    ("no-yes-compare", Severity::Warning, objc_rules::check_no_yes_compare),
+    ("weak-delegate", Severity::Warning, objc_rules::check_weak_delegate),
+    ("prefer-copy-property", Severity::Info, objc_rules::check_prefer_copy_property),
+    ("missing-super-call", Severity::Warning, objc_rules::check_missing_super_call),
+];
+/// Most of what the C and Objective-C rules look for does not compile in Wyve.
+pub const WYVE_RULES: &[(&str, Severity, SimpleCheckFn)] = &[
+    ("no-implicit-fallthrough", Severity::Warning, check_no_implicit_fallthrough_c),
+    ("no-empty-if", Severity::Warning, check_no_empty_if_c),
 ];
 pub const ELIXIR_RULES: &[(&str, Severity, SimpleCheckFn)] = &[
     ("no-io-inspect", Severity::Warning, check_no_io_inspect),

@@ -10,6 +10,10 @@ pub enum SourceLanguage {
     Python,
     C,
     Cpp,
+    /// Objective-C and Objective-C++: one grammar reads both.
+    ObjectiveC,
+    /// Objective-C's syntax plus contracts, read with the Objective-C grammar.
+    Wyve,
     Java,
     Ruby,
     CSharp,
@@ -83,6 +87,12 @@ const LANGUAGES: &[LanguageSpec] = &[
     ),
     spec(SourceLanguage::C, "C", &["c", "h"], || {
         tree_sitter_c::LANGUAGE.into()
+    }),
+    spec(SourceLanguage::ObjectiveC, "Objective-C", &["m", "mm"], || {
+        tree_sitter_objc::LANGUAGE.into()
+    }),
+    spec(SourceLanguage::Wyve, "Wyve", &["wyv"], || {
+        tree_sitter_objc::LANGUAGE.into()
     }),
     spec(SourceLanguage::Java, "Java", &["java"], || {
         tree_sitter_java::LANGUAGE.into()
@@ -195,6 +205,11 @@ impl SourceLanguage {
         matches!(self, Self::C | Self::Cpp | Self::CSharp | Self::Java)
     }
 
+    /// Languages read with the Objective-C grammar.
+    pub fn is_objc_family(&self) -> bool {
+        matches!(self, Self::ObjectiveC | Self::Wyve)
+    }
+
     pub fn is_markup_or_data(&self) -> bool {
         matches!(self, Self::Html | Self::Css | Self::Json | Self::Yaml)
     }
@@ -222,9 +237,41 @@ impl SourceLanguage {
         self.spec().extensions
     }
 
+    /// The language a person means by `name`: its display name, one of its
+    /// extensions, or a common alias. Case, spaces, `-` and `_` don't matter.
+    pub fn from_name(name: &str) -> Option<Self> {
+        let wanted = normalize_name(name);
+        if let Some((_, lang)) = NAME_ALIASES.iter().find(|(alias, _)| *alias == wanted) {
+            return Some(*lang);
+        }
+        LANGUAGES
+            .iter()
+            .find(|s| normalize_name(s.name) == wanted || s.extensions.contains(&wanted.as_str()))
+            .map(|s| s.lang)
+    }
+
     pub fn tree_sitter_language(&self) -> Language {
         (self.spec().grammar)()
     }
+}
+
+/// Names people use that are neither a display name nor an extension.
+const NAME_ALIASES: &[(&str, SourceLanguage)] = &[
+    ("objc", SourceLanguage::ObjectiveC),
+    ("objc++", SourceLanguage::ObjectiveC),
+    ("objcpp", SourceLanguage::ObjectiveC),
+    ("objectivec++", SourceLanguage::ObjectiveC),
+    ("objectivecpp", SourceLanguage::ObjectiveC),
+    ("csharp", SourceLanguage::CSharp),
+    ("golang", SourceLanguage::Go),
+    ("shell", SourceLanguage::Bash),
+];
+
+fn normalize_name(name: &str) -> String {
+    name.chars()
+        .filter(|c| !matches!(c, ' ' | '-' | '_'))
+        .flat_map(char::to_lowercase)
+        .collect()
 }
 
 /// Every language codopsy knows about.
@@ -280,6 +327,19 @@ mod tests {
             }
         }
         assert_eq!(all_languages().count(), LANGUAGES.len());
+    }
+
+    #[test]
+    fn names_resolve_however_they_are_spelled() {
+        for name in ["Objective-C", "objective_c", "objc", "ObjC", "objective-c++", "mm"] {
+            assert_eq!(SourceLanguage::from_name(name), Some(SourceLanguage::ObjectiveC), "{name}");
+        }
+        assert_eq!(SourceLanguage::from_name("C++"), Some(SourceLanguage::Cpp));
+        assert_eq!(SourceLanguage::from_name("c"), Some(SourceLanguage::C));
+        assert_eq!(SourceLanguage::from_name("cobol"), None);
+        for spec in LANGUAGES {
+            assert_eq!(SourceLanguage::from_name(spec.name), Some(spec.lang), "{}", spec.name);
+        }
     }
 
     #[test]

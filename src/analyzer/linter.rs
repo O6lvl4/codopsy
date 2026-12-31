@@ -179,6 +179,26 @@ mod tests {
     }
 
     #[test]
+    fn eqeqeq_allows_only_literal_null_comparisons() {
+        let src = "x == null;\nx != null;\nnull == x;\nnull != x;\n\
+                   x == undefined;\nx == 0;\nx != 1;\nx == '';\nx == 'null';";
+        let config = CodopsyConfig::default();
+        for (path, lang) in [
+            ("test.js", SourceLanguage::JavaScript),
+            ("test.ts", SourceLanguage::TypeScript),
+            ("test.tsx", SourceLanguage::Tsx),
+        ] {
+            let tree = parse_source(src, lang).unwrap();
+            let lines: Vec<_> = lint_file(path, src, &tree, &config, lang)
+                .into_iter()
+                .filter(|i| i.rule == "eqeqeq")
+                .map(|i| i.line)
+                .collect();
+            assert_eq!(lines, [5, 6, 7, 8, 9], "{path}");
+        }
+    }
+
+    #[test]
     fn no_issue_for_strict_eq() {
         let issues = lint_js("if (x === 1) {}");
         assert!(!issues.iter().any(|i| i.rule == "eqeqeq"));

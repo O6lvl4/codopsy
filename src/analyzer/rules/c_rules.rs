@@ -168,7 +168,11 @@ pub fn check_no_implicit_fallthrough_c(tree: &Tree, source: &[u8], fp: &str, sev
             let case_node = &children[case_i];
             // Get the statements within the case_statement
             let mut inner = case_node.walk();
+            // The label's own value is not a statement: `case A:` right above
+            // `case B:` is a group, not a fallthrough.
+            let label = case_node.child_by_field_name("value").map(|v| v.id());
             let stmts: Vec<_> = case_node.children(&mut inner)
+                .filter(|c| Some(c.id()) != label)
                 .filter(|c| !matches!(c.kind(), "case" | "default" | ":" | "comment" | "line_comment" | "block_comment"))
                 .collect();
 
@@ -267,4 +271,22 @@ pub fn check_no_void_main(tree: &Tree, source: &[u8], fp: &str, sev: Severity) -
             );
         }
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::analyzer::ast_utils::{parse_source, SourceLanguage};
+
+    fn fallthrough_lines(src: &str) -> Vec<usize> {
+        let tree = parse_source(src, SourceLanguage::C).unwrap();
+        let issues = check_no_implicit_fallthrough_c(&tree, src.as_bytes(), "t.c", Severity::Warning);
+        issues.iter().map(|i| i.line).collect()
+    }
+
+    #[test]
+    fn grouped_labels_are_not_a_fallthrough() {
+        let src = "int f(int a) {\n switch (a) {\n case 1:\n case 2: return 1;\n case 3: g();\n default: return 0;\n }\n}";
+        assert_eq!(fallthrough_lines(src), [5]);
+    }
 }

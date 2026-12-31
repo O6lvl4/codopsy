@@ -1,6 +1,7 @@
 use tree_sitter::{Node, Tree};
 
 use crate::analyzer::ast_utils::{is_function_node, node_column, node_line};
+use crate::analyzer::decl::is_objc_method;
 use crate::analyzer::node_classify::is_else_if;
 use crate::types::{Issue, Severity};
 
@@ -163,6 +164,10 @@ pub fn check_max_params(
 fn param_count(node: &Node) -> Option<usize> {
     if let Some(params) = node.child_by_field_name("parameters") {
         return Some(count_params(&params));
+    }
+    if is_objc_method(node) {
+        let mut cursor = node.walk();
+        return Some(node.children(&mut cursor).filter(|c| c.kind() == "method_parameter").count());
     }
     lean_param_count(node)
 }
