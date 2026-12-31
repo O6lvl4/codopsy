@@ -120,3 +120,41 @@ pub fn elixir_def_name(node: &Node, source: &[u8]) -> String {
     }
     "(anonymous)".to_string()
 }
+
+/// Is this an Objective-C method? Its node kinds are shared with JS
+/// (`method_definition`) and Go/Java (`method_declaration`), but only
+/// Objective-C methods open with a `-` or `+`.
+pub fn is_objc_method(node: &Node) -> bool {
+    matches!(node.kind(), "method_definition" | "method_declaration")
+        && node.child(0).is_some_and(|c| matches!(c.kind(), "-" | "+"))
+}
+
+/// The selector of an Objective-C method: `initWithName:age:`.
+pub fn objc_selector(node: &Node, source: &[u8]) -> String {
+    let mut selector = String::new();
+    let mut cursor = node.walk();
+    for child in node.children(&mut cursor) {
+        match child.kind() {
+            "identifier" => selector.push_str(node_text(&child, source)),
+            "method_parameter" => selector.push(':'),
+            _ => {}
+        }
+    }
+    selector
+}
+
+/// The name a debugger prints: `-[Foo initWithName:age:]`.
+pub fn objc_method_name(node: &Node, source: &[u8]) -> String {
+    let sign = node.child(0).map_or("-", |c| node_text(&c, source));
+    let selector = objc_selector(node, source);
+    let mut parent = node.parent();
+    while let Some(p) = parent {
+        if p.kind() == "class_implementation" {
+            if let Some(class) = find_child_by_kind(&p, "identifier") {
+                return format!("{sign}[{} {selector}]", node_text(&class, source));
+            }
+        }
+        parent = p.parent();
+    }
+    format!("{sign}{selector}")
+}

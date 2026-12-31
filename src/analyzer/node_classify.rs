@@ -64,6 +64,17 @@ pub fn is_cc_increment(kind: &str, lang: SourceLanguage) -> bool {
     )
 }
 
+/// Branches that need the node, not just its kind: Objective-C spells both
+/// `case x:` and `default:` as `case_statement`, and only the former branches.
+pub fn is_objc_branch(node: &Node, lang: SourceLanguage) -> bool {
+    lang.is_objc_family()
+        && match node.kind() {
+            "case_statement" => node.child_by_field_name("value").is_some(),
+            "conditional_expression" => true,
+            _ => false,
+        }
+}
+
 /// Is this an if-like node?
 pub fn is_if_node(kind: &str) -> bool {
     matches!(

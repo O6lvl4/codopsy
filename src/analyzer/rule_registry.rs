@@ -20,6 +20,8 @@ const RULES_BY_LANGUAGE: &[(SourceLanguage, &[(&str, Severity, SimpleCheckFn)])]
     (SourceLanguage::Go, GO_RULES),
     (SourceLanguage::Python, PYTHON_RULES),
     (SourceLanguage::Java, JAVA_RULES),
+    (SourceLanguage::ObjectiveC, OBJC_RULES),
+    (SourceLanguage::Wyve, WYVE_RULES),
     (SourceLanguage::Elixir, ELIXIR_RULES),
     (SourceLanguage::Erlang, ERLANG_RULES),
     (SourceLanguage::Gleam, GLEAM_RULES),

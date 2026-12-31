@@ -1,0 +1,30 @@
+// expect: no-empty-function, no-implicit-fallthrough, no-empty-if, todo-comment, max-params
+
+@interface Search
+@bounds(xs: n)
++ (int)sum:(const int *)xs count:(UInteger)n;
+@end
+
+@implementation Search
+
+// TODO: sum
++ (int)sum:(const int *)xs count:(UInteger)n
+{
+    if (n > 0) { }
+    switch (n) {
+        case 1: xs[0];
+        case 2: return 2;
+        default: return 0;
+    }
+}
+
++ (void)nothing
+{
+}
+
++ (int)a:(int)a b:(int)b c:(int)c d:(int)d e:(int)e
+{
+    return a + b + c + d + e;
+}
+
+@end
