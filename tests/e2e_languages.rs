@@ -113,6 +113,14 @@ fn e2e_wyve() {
     run_clean_fixture("wyve_clean.wyv");
 }
 
+/// A reserved word as a label parses, and is reported the way it is written.
+#[test]
+fn e2e_reserved_word_as_label() {
+    let found = analyze_file(&fixture_path("wyve_clean.wyv"), &CodopsyConfig::default());
+    let names: Vec<_> = found.complexity.functions.iter().map(|f| f.name.as_str()).collect();
+    assert!(names.contains(&"+[Search sum:struct:]"), "{names:?}");
+}
+
 /// `languages` in the config outranks detection by content.
 #[test]
 fn e2e_language_override() {

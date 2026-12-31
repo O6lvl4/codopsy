@@ -66,7 +66,7 @@ fn is_annotation(word: &[u8]) -> bool {
     })
 }
 
-fn is_word(b: u8) -> bool {
+pub(super) fn is_word(b: u8) -> bool {
     b.is_ascii_alphanumeric() || b == b'_'
 }
 
@@ -127,7 +127,7 @@ fn rewrite_enum(out: &mut [u8], word: usize, end: usize, typedef: Option<usize>)
 }
 
 /// Offset just past the current line and any `\\`-continued ones.
-fn directive_end(src: &[u8], start: usize) -> usize {
+pub(super) fn directive_end(src: &[u8], start: usize) -> usize {
     let mut i = start;
     while i < src.len() && (src[i] != b'\n' || src[i - 1] == b'\\') {
         i += 1;
@@ -137,7 +137,7 @@ fn directive_end(src: &[u8], start: usize) -> usize {
 
 /// End of the comment or literal starting at `start`, if one does. Text in
 /// there is not code, and an unbalanced `(` in it must not swallow what follows.
-fn inert_end(src: &[u8], start: usize) -> Option<usize> {
+pub(super) fn inert_end(src: &[u8], start: usize) -> Option<usize> {
     let rest = &src[start..];
     if rest.starts_with(b"//") {
         return Some(start + rest.iter().position(|&b| b == b'\n').unwrap_or(rest.len()));

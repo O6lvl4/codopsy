@@ -7,6 +7,7 @@ typedef enum : int { ColorRed, ColorGreen = 5 } Color;
 @bounds(values: n)
 + (UInteger)indexOf:(int)key in:(const int *)values count:(UInteger)n;
 + (Array<int> *)squaresBelow:(UInteger)n;
++ (int)sum:(Array<int> *)in struct:(int)start;
 @end
 
 @implementation Search
@@ -26,6 +27,13 @@ typedef enum : int { ColorRed, ColorGreen = 5 } Color;
     const auto last = xs.lastObject;
     for (auto x in xs) { [MapWorld add:x + last]; }
     return xs;
+}
+
++ (int)sum:(Array<int> *)in struct:(int)start
+{
+    int total = start;
+    for (auto x in in) { total += x; }
+    return total;
 }
 
 @end

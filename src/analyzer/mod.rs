@@ -6,6 +6,7 @@ pub mod language;
 pub mod linter;
 mod node_classify;
 mod objc_macros;
+mod objc_names;
 mod rule_registry;
 mod rule_tables;
 pub mod rules;

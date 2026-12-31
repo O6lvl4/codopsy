@@ -3,6 +3,7 @@ use tree_sitter::{Node, Parser, Tree};
 use super::decl::{is_objc_method, objc_method_name};
 pub use super::language::{SourceLanguage, get_language};
 use super::objc_macros::blank_macros;
+use super::objc_names::rename_reserved;
 
 pub fn parse_source(source: &str, language: SourceLanguage) -> Option<Tree> {
     let mut parser = Parser::new();
@@ -12,7 +13,9 @@ pub fn parse_source(source: &str, language: SourceLanguage) -> Option<Tree> {
         return None;
     }
     if language.is_objc_family() {
-        return parser.parse(blank_macros(source, language), None);
+        let mut readable = blank_macros(source, language);
+        rename_reserved(&mut readable);
+        return parser.parse(readable, None);
     }
     parser.parse(source.as_bytes(), None)
 }
