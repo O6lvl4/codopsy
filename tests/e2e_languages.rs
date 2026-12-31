@@ -95,6 +95,35 @@ fn e2e_typescript() {
 }
 
 #[test]
+fn e2e_objective_c() {
+    run_fixture("objc_violations.m");
+}
+
+/// The header is `.h`, so this also covers telling it apart from C, and the
+/// Apple macros the grammar cannot read by itself.
+#[test]
+fn e2e_objective_c_clean() {
+    run_clean_fixture("objc_clean.m");
+    run_clean_fixture("objc_clean.h");
+}
+
+#[test]
+fn e2e_wyve() {
+    run_fixture("wyve_violations.wyv");
+    run_clean_fixture("wyve_clean.wyv");
+}
+
+/// `languages` in the config outranks detection by content.
+#[test]
+fn e2e_language_override() {
+    let path = fixture_path("objc_clean.h");
+    let mut config = CodopsyConfig::default();
+    config.set_language("h", "c");
+    let fired = analyze_file(&path, &config).issues;
+    assert!(fired.iter().any(|i| i.rule == "syntax-error"), "{fired:?}");
+}
+
+#[test]
 fn e2e_rust() {
     run_fixture("rust_violations.rs");
 }

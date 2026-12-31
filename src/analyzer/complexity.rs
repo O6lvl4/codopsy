@@ -30,7 +30,7 @@ fn calculate_cyclomatic(node: &Node, source: &[u8], lang: SourceLanguage) -> usi
         if !node.is_named() {
             return;
         }
-        if is_cc_increment(node.kind(), lang) {
+        if is_cc_increment(node.kind(), lang) || is_objc_branch(node, lang) {
             *complexity += 1;
         }
         if logical_op_text(node, source).is_some() {
@@ -294,6 +294,39 @@ mod tests {
 
     fn analyze_almide(source: &str) -> ComplexityResult {
         analyze(source, SourceLanguage::Almide)
+    }
+
+    #[test]
+    fn objc_methods_and_blocks_are_units_and_prototypes_are_not() {
+        let result = analyze(
+            "@interface A : NSObject\n- (void)go:(int)x with:(int)y;\n@end\n\
+             @implementation A\n\
+             + (void)make { }\n\
+             - (void)go:(int)x with:(int)y {\n\
+               for (id i in xs) { if (x && y) { a(); } }\n\
+               void (^done)(int) = ^(int p) { if (p) { b(); } };\n\
+               run(^{ c(); });\n\
+             }\n@end\n",
+            SourceLanguage::ObjectiveC,
+        );
+        let got: Vec<_> = result
+            .functions
+            .iter()
+            .map(|f| (f.name.as_str(), f.complexity, f.cognitive_complexity))
+            .collect();
+        assert_eq!(
+            got,
+            [("+[A make]", 1, 0), ("-[A go:with:]", 4, 4), ("done", 2, 1), ("(block)", 1, 0)]
+        );
+    }
+
+    #[test]
+    fn objc_case_labels_and_ternaries_branch_but_default_does_not() {
+        let result = analyze(
+            "int f(int a) { switch (a) { case 1: return 1; case 2: return 2; default: return a ? 3 : 4; } }",
+            SourceLanguage::ObjectiveC,
+        );
+        assert_eq!(result.functions[0].complexity, 4);
     }
 
     #[test]

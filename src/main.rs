@@ -16,7 +16,7 @@ use codopsy::utils::file::find_source_files_with_config;
 use codopsy::utils::git::{get_changed_files, is_git_repository};
 
 #[derive(Parser)]
-#[command(name = "codopsy", version, about = "AST-level code quality analyzer for 35 languages")]
+#[command(name = "codopsy", version, about = "AST-level code quality analyzer for 37 languages")]
 struct Cli {
     #[command(subcommand)]
     command: Commands,
@@ -79,6 +79,10 @@ struct AnalyzeArgs {
     #[arg(short, long)]
     verbose: bool,
 
+    /// Read an extension as a given language, e.g. `--lang h=objc` (repeatable)
+    #[arg(long, value_name = "EXT=LANG", value_parser = parse_lang)]
+    lang: Vec<(String, String)>,
+
     /// Only analyze files changed from base ref
     #[arg(long)]
     diff: Option<String>,
@@ -98,6 +102,30 @@ struct AnalyzeArgs {
     /// Show hotspot analysis
     #[arg(long)]
     hotspots: bool,
+}
+
+fn parse_lang(arg: &str) -> Result<(String, String), String> {
+    match arg.split_once('=') {
+        Some((ext, lang)) if !ext.is_empty() && !lang.is_empty() => {
+            Ok((ext.to_string(), lang.to_string()))
+        }
+        _ => Err("expected EXT=LANG, e.g. h=objc".to_string()),
+    }
+}
+
+/// The project's config with `--lang` applied on top. A language nobody knows
+/// is fatal: analyzing the files as something else would look like success.
+fn effective_config(target_dir: &Path, langs: &[(String, String)]) -> codopsy::config::CodopsyConfig {
+    let mut config = load_config(target_dir);
+    for (ext, lang) in langs {
+        config.set_language(ext, lang);
+    }
+    let unknown = config.unknown_languages();
+    if !unknown.is_empty() {
+        eprintln!("Error: unknown language: {}", unknown.join(", "));
+        std::process::exit(1);
+    }
+    config
 }
 
 fn main() {
@@ -122,7 +150,7 @@ fn run_analyze(args: AnalyzeArgs) {
     });
 
     let is_stdout = args.output.as_deref() == Some("-");
-    let config = load_config(&target_dir);
+    let config = effective_config(&target_dir, &args.lang);
 
     if !args.quiet && !is_stdout {
         eprintln!("Analyzing {} ...", target_dir.display());

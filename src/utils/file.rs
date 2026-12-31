@@ -63,7 +63,7 @@ pub fn find_source_files_with_config(target_dir: &Path, config: &CodopsyConfig) 
         let path = entry.path();
         let path_str = path.to_string_lossy();
 
-        if get_language(&path_str).is_none() {
+        if config.language_for(&path_str).is_none() && get_language(&path_str).is_none() {
             continue;
         }
 

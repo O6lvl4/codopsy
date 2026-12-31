@@ -1,0 +1,31 @@
+@import Maps (World as MapWorld);
+
+typedef enum : int { ColorRed, ColorGreen = 5 } Color;
+
+@interface Search
+@effect(reads(values))
+@bounds(values: n)
++ (UInteger)indexOf:(int)key in:(const int *)values count:(UInteger)n;
++ (Array<int> *)squaresBelow:(UInteger)n;
+@end
+
+@implementation Search
+
++ (UInteger)indexOf:(int)key in:(const int *)values count:(UInteger)n
+{
+    for (UInteger i = 0; i < n; i++) {
+        if (values[i] == key) { return i; }
+    }
+    return n;
+}
+
++ (Array<int> *)squaresBelow:(UInteger)n
+{
+    MutableArray<int> *xs = [MutableArray<int> array];
+    for (UInteger i = 0; i < n; i++) { [xs addObject:(int)(i * i)]; }
+    const auto last = xs.lastObject;
+    for (auto x in xs) { [MapWorld add:x + last]; }
+    return xs;
+}
+
+@end

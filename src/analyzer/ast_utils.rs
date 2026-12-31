@@ -1,6 +1,8 @@
 use tree_sitter::{Node, Parser, Tree};
 
+use super::decl::{is_objc_method, objc_method_name};
 pub use super::language::{SourceLanguage, get_language};
+use super::objc_macros::blank_macros;
 
 pub fn parse_source(source: &str, language: SourceLanguage) -> Option<Tree> {
     let mut parser = Parser::new();
@@ -8,6 +10,9 @@ pub fn parse_source(source: &str, language: SourceLanguage) -> Option<Tree> {
     if parser.set_language(&ts_lang).is_err() {
         eprintln!("Failed to set language for {:?}", language);
         return None;
+    }
+    if language.is_objc_family() {
+        return parser.parse(blank_macros(source, language), None);
     }
     parser.parse(source.as_bytes(), None)
 }
@@ -35,6 +40,8 @@ fn is_function_kind(kind: &str) -> bool {
             // Java / C#
             | "constructor_declaration"
             | "lambda_expression"
+            // Objective-C
+            | "block_literal"
             // Ruby
             | "method"
             | "singleton_method"
@@ -70,6 +77,11 @@ pub fn is_function_node(node: &Node) -> bool {
     if !node.is_named() || !is_function_kind(kind) {
         return false;
     }
+    // An Objective-C `method_declaration` is a prototype in an `@interface` or
+    // `@protocol`; the body is in a `method_definition`.
+    if kind == "method_declaration" && is_objc_method(node) {
+        return false;
+    }
     // `function` / `generator_function` nodes that are the direct body of a
     // `function_declaration` / `generator_function_declaration` are redundant.
     if matches!(kind, "function" | "generator_function") {
@@ -93,6 +105,8 @@ pub fn get_function_name<'a>(node: &Node<'a>, source: &'a [u8]) -> String {
         }
         "test_declaration" => name_from_child_kind(node, source, "string_literal", "(test)"),
         "closure_expression" => name_from_closure(node, source),
+        "method_definition" if is_objc_method(node) => objc_method_name(node, source),
+        "block_literal" => name_from_block(node, source),
         "method_definition" | "method" | "singleton_method" => name_from_method(node, source),
         "arrow_function" | "function_expression" | "function" | "generator_function"
         | "lambda_expression" | "anonymous_function_creation_expression" | "lambda"
@@ -147,7 +161,7 @@ fn extract_declarator_name(node: &Node, source: &[u8]) -> Option<String> {
     }
 }
 
-pub(super) fn find_child_by_kind<'a>(node: &Node<'a>, kind: &str) -> Option<Node<'a>> {
+pub(crate) fn find_child_by_kind<'a>(node: &Node<'a>, kind: &str) -> Option<Node<'a>> {
     (0..node.child_count()).find_map(|i| {
         node.child(i).filter(|c| c.kind() == kind)
     })
@@ -165,6 +179,28 @@ fn name_from_closure(node: &Node, source: &[u8]) -> String {
         .and_then(|p| p.child_by_field_name("pattern"))
         .map(|pat| node_text(&pat, source).to_string())
         .unwrap_or_else(|| "(closure)".to_string())
+}
+
+/// A block is named after the variable it initialises, if any.
+fn name_from_block(node: &Node, source: &[u8]) -> String {
+    node.parent()
+        .filter(|p| p.kind() == "init_declarator")
+        .and_then(|p| p.child_by_field_name("declarator"))
+        .and_then(|d| block_variable_name(&d, source))
+        .unwrap_or_else(|| "(block)".to_string())
+}
+
+/// The `name` in `void (^name)(int)`, however deep the declarators nest.
+fn block_variable_name(node: &Node, source: &[u8]) -> Option<String> {
+    if node.kind() == "identifier" {
+        return Some(node_text(node, source).to_string());
+    }
+    let mut cursor = node.walk();
+    let found = node
+        .named_children(&mut cursor)
+        .filter(|c| c.kind() != "parameter_list")
+        .find_map(|c| block_variable_name(&c, source));
+    found
 }
 
 fn name_from_method(node: &Node, source: &[u8]) -> String {

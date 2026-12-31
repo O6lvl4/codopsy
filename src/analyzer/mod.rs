@@ -1,9 +1,11 @@
 pub mod ast_utils;
 pub mod complexity;
 pub mod decl;
+mod detect;
 pub mod language;
 pub mod linter;
 mod node_classify;
+mod objc_macros;
 mod rule_registry;
 mod rule_tables;
 pub mod rules;
@@ -41,7 +43,7 @@ pub fn analyze_file(file_path: &str, config: &CodopsyConfig) -> FileAnalysis {
         }
     };
 
-    let language = match ast_utils::get_language(file_path) {
+    let language = match config.language_for(file_path).or_else(|| detect::detect_language(file_path, &source)) {
         Some(l) => l,
         None => {
             return FileAnalysis {
