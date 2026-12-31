@@ -49,6 +49,14 @@ pub fn check_eqeqeq(tree: &Tree, source: &[u8], fp: &str, sev: Severity) -> Vec<
         let Some(op) = node.child_by_field_name("operator") else { return };
         let op_text = node_text(&op, ctx.source);
         if op_text == "==" || op_text == "!=" {
+            // Loose comparison with null intentionally checks for both null and undefined.
+            let is_null = |field: &str| {
+                node.child_by_field_name(field)
+                    .is_some_and(|operand| operand.kind() == "null")
+            };
+            if is_null("left") || is_null("right") {
+                return;
+            }
             let suggested = if op_text == "==" { "===" } else { "!==" };
             ctx.report(&op, "eqeqeq", format!("Expected '{suggested}' instead of '{op_text}'"));
         }
